@@ -1,8 +1,12 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootEnvDir = path.resolve(__dirname, '..');
 
 function localUploadPlugin() {
   return {
@@ -77,16 +81,23 @@ function localUploadPlugin() {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), localUploadPlugin()],
-  server: {
-    port: 5174,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:5000',
-        changeOrigin: true,
-        secure: false,
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, rootEnvDir, '');
+  const backendPort = env.PORT || '5000';
+  const adminPort = Number(env.VITE_ADMIN_PORT || 5174);
+
+  return {
+    envDir: rootEnvDir,
+    plugins: [react(), localUploadPlugin()],
+    server: {
+      port: adminPort,
+      proxy: {
+        '/api': {
+          target: `http://localhost:${backendPort}`,
+          changeOrigin: true,
+          secure: false,
+        }
       }
     }
-  }
+  };
 });

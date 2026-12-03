@@ -3,9 +3,21 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using AlRafaApi.Config;
 using AlRafaApi.Data;
 
+// Load environment variables from .env (checks current dir and parent repo root)
+DotEnvLoader.Load();
+
 var builder = WebApplication.CreateBuilder(args);
+
+// Read listening port from PORT environment variable (equivalent to process.env.PORT)
+var portEnv = Environment.GetEnvironmentVariable("PORT");
+var hasCliUrls = args.Any(a => a.StartsWith("--urls", StringComparison.OrdinalIgnoreCase));
+if (!hasCliUrls && !string.IsNullOrWhiteSpace(portEnv) && int.TryParse(portEnv.Trim(), out var port) && port > 0)
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
 
 // Add services
 builder.Services.AddControllers();
@@ -20,7 +32,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 {
     throw new InvalidOperationException(
         "Connection string 'DefaultConnection' is missing. " +
-        "Set ConnectionStrings__DefaultConnection in Render Environment.");
+        "Set ConnectionStrings__DefaultConnection in .env or environment variables.");
 }
 
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -39,7 +51,7 @@ if (string.IsNullOrWhiteSpace(jwtKey) ||
 {
     throw new InvalidOperationException(
         "JWT configuration is missing. Set Jwt__Key, " +
-        "Jwt__Issuer, and Jwt__Audience in Render Environment.");
+        "Jwt__Issuer, and Jwt__Audience in .env or environment variables.");
 }
 
 var key = Encoding.UTF8.GetBytes(jwtKey);
@@ -72,17 +84,35 @@ var configuredOrigins = builder.Configuration
     .GetSection("Cors:AllowedOrigins")
     .Get<string[]>() ?? Array.Empty<string>();
 
-var defaultOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-{
-    "http://localhost:5173",
-    "http://localhost:5174",
-    "http://localhost:3000",
-    "https://al-rafa-roastery-afhyb7jjp-sufiya3.vercel.app"
-};
+var defaultOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
 foreach (var origin in configuredOrigins)
 {
-    defaultOrigins.Add(origin);
+    if (!string.IsNullOrWhiteSpace(origin))
+        defaultOrigins.Add(origin.Trim());
+}
+
+var corsEnv = Environment.GetEnvironmentVariable("CORS_ALLOWED_ORIGINS");
+if (!string.IsNullOrWhiteSpace(corsEnv))
+{
+    foreach (var origin in corsEnv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+        defaultOrigins.Add(origin);
+    }
+}
+
+foreach (var urlVar in new[] { "VITE_STORE_URL", "VITE_ADMIN_URL" })
+{
+    var urlVal = Environment.GetEnvironmentVariable(urlVar);
+    if (!string.IsNullOrWhiteSpace(urlVal))
+        defaultOrigins.Add(urlVal.Trim().TrimEnd('/'));
+}
+
+// Local fallback if no CORS origins are specified in .env
+if (defaultOrigins.Count == 0)
+{
+    defaultOrigins.Add("http://localhost:5173");
+    defaultOrigins.Add("http://localhost:5174");
 }
 
 builder.Services.AddCors(options =>

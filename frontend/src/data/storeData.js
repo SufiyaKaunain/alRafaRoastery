@@ -4,7 +4,7 @@ export const STORE_INFO = {
   name: "ALRAFA ROASTERY",
   nameAr: "محمص الرفاع للشوكولاتة والقهوة",
   phone: "056 221 1571",
-  whatsappNumber: "971562211571",
+  whatsappNumber: import.meta.env.VITE_WHATSAPP_NUMBER || "971562211571",
   location: "Ras Al Khaimah, UAE",
   locationAr: "رأس الخيمة، الإمارات العربية المتحدة",
   hours: "9:30 AM – 11:00 PM",

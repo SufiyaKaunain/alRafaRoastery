@@ -88,11 +88,13 @@ public class AuthController : ControllerBase
             new Claim(ClaimTypes.Name, user.FullName)
         };
 
+        var expireHours = double.TryParse(jwtSettings["ExpireHours"], out var hrs) && hrs > 0 ? hrs : 24;
+
         var token = new JwtSecurityToken(
             issuer: jwtSettings["Issuer"],
             audience: jwtSettings["Audience"],
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(24),
+            expires: DateTime.UtcNow.AddHours(expireHours),
             signingCredentials: creds
         );
 
