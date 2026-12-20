@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { STORE_INFO } from '../data/storeData';
+import { saveCustomerLead, trackVisitorEvent } from '../api';
 
 export default function CartDrawer({
   isOpen,
@@ -9,10 +10,15 @@ export default function CartDrawer({
   onRemoveItem,
   onClearCart,
   lang = 'en',
+  customerUser = null,
+  onOpenAuth = null,
 }) {
-  const [customerName, setCustomerName] = useState('');
+  const [customerNameInput, setCustomerNameInput] = useState(null);
+  const [customerPhoneInput, setCustomerPhoneInput] = useState(null);
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [notes, setNotes] = useState('');
+  const customerName = customerNameInput !== null ? customerNameInput : (customerUser?.fullName || '');
+  const customerPhone = customerPhoneInput !== null ? customerPhoneInput : (customerUser?.phone || '');
 
   if (!isOpen) return null;
 
@@ -23,9 +29,36 @@ export default function CartDrawer({
   const handleWhatsAppCheckout = () => {
     if (cartItems.length === 0) return;
 
+    const itemSummary = cartItems
+      .map((item) => `${item.name}${item.selectedWeight ? ` (${item.selectedWeight})` : ''} × ${item.quantity}`)
+      .join(', ');
+
+    // Save customer & order summary to PostgreSQL in background
+    if (customerName.trim() || customerPhone.trim() || deliveryAddress.trim() || customerUser?.email) {
+      saveCustomerLead({
+        fullName: customerName.trim() || customerUser?.fullName || 'WhatsApp Guest Customer',
+        phone: customerPhone.trim() || null,
+        email: customerUser?.email || null,
+        deliveryAddress: deliveryAddress.trim() || null,
+        notes: notes.trim() || null,
+        source: 'WhatsApp Checkout',
+        lastOrderedItems: itemSummary,
+        orderAmount: Number(totalAmount.toFixed(2)),
+        isOrder: true,
+      }).catch(() => {});
+    }
+
+    trackVisitorEvent({
+      language: lang,
+      eventType: 'WhatsAppOrder',
+      eventDetails: `${itemSummary} (AED ${totalAmount.toFixed(2)})`,
+      customerName: customerName.trim() || undefined,
+    });
+
     let msg = `*☕ AL RAFA ROASTERY ORDER*\n`;
     msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
     if (customerName.trim()) msg += `*Customer:* ${customerName.trim()}\n`;
+    if (customerPhone.trim()) msg += `*Phone:* ${customerPhone.trim()}\n`;
     if (deliveryAddress.trim()) msg += `*Delivery Location:* ${deliveryAddress.trim()}\n`;
     msg += `\n*Order Items:*\n`;
 
@@ -226,11 +259,43 @@ export default function CartDrawer({
             }}
           >
             {/* Inputs */}
+            {!customerUser && onOpenAuth && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', color: 'var(--shop-text-muted)' }}>
+                <span>{isAr ? 'لديك حساب بالفعل؟' : 'Have an account?'}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAuth('login');
+                  }}
+                  style={{ color: 'var(--shop-primary)', fontWeight: 700, fontSize: '0.78rem' }}
+                >
+                  {isAr ? 'تسجيل الدخول' : 'Sign in / Google'}
+                </button>
+              </div>
+            )}
             <input
               type="text"
               placeholder={isAr ? 'الاسم الكريم (اختياري)' : 'Your Name (optional)'}
               value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
+              onChange={(e) => setCustomerNameInput(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '9px 12px',
+                backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                border: '1px solid var(--shop-border)',
+                borderRadius: '8px',
+                color: '#fff',
+                fontSize: '0.85rem',
+                outline: 'none',
+              }}
+            />
+
+            <input
+              type="tel"
+              placeholder={isAr ? 'رقم الهاتف / الواتساب (اختياري)' : 'Phone / WhatsApp Number (optional)'}
+              value={customerPhone}
+              onChange={(e) => setCustomerPhoneInput(e.target.value)}
               style={{
                 width: '100%',
                 padding: '9px 12px',

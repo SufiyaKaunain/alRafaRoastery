@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { STORE_INFO } from '../data/storeData';
+import { trackVisitorEvent } from '../api';
 
 function getWeightOptions(product) {
   if (product?.weightPrices) {
@@ -54,6 +55,12 @@ export default function ProductModal({ product, onClose, onAddToCart, lang = 'en
   const totalPriceFormatted = (unitPrice * quantity).toFixed(2);
 
   const handleWhatsAppOrder = () => {
+    trackVisitorEvent({
+      language: lang,
+      eventType: 'WhatsAppOrder',
+      eventDetails: `${name} (${selectedWeight}) × ${quantity} — AED ${totalPriceFormatted}`,
+    });
+
     const text = encodeURIComponent(
       `Hello Al Rafa Roastery, I would like to order:\n• ${name} (${selectedWeight}) × ${quantity}\n• Price: AED ${currentPriceFormatted} each\n• Total: AED ${totalPriceFormatted}\n\nPlease confirm availability and delivery details.`
     );

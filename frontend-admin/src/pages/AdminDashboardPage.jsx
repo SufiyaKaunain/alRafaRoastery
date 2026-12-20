@@ -6,11 +6,13 @@ import {
 } from '../api';
 import AdminDashboard from '../components/AdminDashboard';
 import CategoriesManager from '../components/CategoriesManager';
+import CustomersVisitorsManager from '../components/CustomersVisitorsManager';
+import WhatsAppOffersManager from '../components/WhatsAppOffersManager';
 import Toast from '../components/Toast';
 import {
   LogOut, ExternalLink, Coffee, Database, User,
   LayoutDashboard, Package, ChevronRight, Menu, X,
-  TrendingUp, ShoppingBag, Tag
+  TrendingUp, ShoppingBag, Tag, Users, MessageCircle
 } from 'lucide-react';
 
 /* ─── Sidebar nav items ─────────────────────────────────── */
@@ -18,11 +20,13 @@ const NAV_ITEMS = [
   { key: 'home', label: 'Home', icon: LayoutDashboard },
   { key: 'products', label: 'Products', icon: Package },
   { key: 'categories', label: 'Categories', icon: Tag },
+  { key: 'customers', label: 'Customers & Visitors', icon: Users },
+  { key: 'offers', label: 'WhatsApp Offers', icon: MessageCircle },
   { key: 'profile', label: 'Profile', icon: User },
 ];
 
 /* ─── Home Tab ──────────────────────────────────────────── */
-function HomeTab({ products, onGoToProducts, onGoToCategories }) {
+function HomeTab({ products, onGoToProducts, onGoToCategories, onGoToCustomers, onGoToOffers }) {
   const total = products.length;
   const available = products.filter(p => p.isAvailable).length;
   const categories = new Set(products.map(p => p.category)).size;
@@ -196,7 +200,7 @@ function HomeTab({ products, onGoToProducts, onGoToCategories }) {
             <button
               onClick={onGoToCategories}
               style={{
-                flex: 1, minWidth: '140px',
+                flex: 1, minWidth: '130px',
                 background: '#35251B',
                 color: '#F7F1E8', fontWeight: 700, border: '1px solid #35251B',
                 padding: '11px 16px', borderRadius: '10px', cursor: 'pointer',
@@ -206,6 +210,34 @@ function HomeTab({ products, onGoToProducts, onGoToCategories }) {
             >
               <Tag size={17} color="#C89B6A" />
               Categories
+            </button>
+            <button
+              onClick={onGoToCustomers}
+              style={{
+                flex: 1, minWidth: '160px',
+                background: '#FFFFFF',
+                color: '#35251B', fontWeight: 700, border: '1px solid #D1D5DB',
+                padding: '11px 16px', borderRadius: '10px', cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                fontSize: '0.88rem',
+              }}
+            >
+              <Users size={17} color="#C89B6A" />
+              Customers &amp; Visitors
+            </button>
+            <button
+              onClick={onGoToOffers}
+              style={{
+                flex: 1, minWidth: '160px',
+                background: '#ECFDF5',
+                color: '#047857', fontWeight: 700, border: '1px solid #A7F3D0',
+                padding: '11px 16px', borderRadius: '10px', cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                fontSize: '0.88rem',
+              }}
+            >
+              <MessageCircle size={17} color="#16A34A" />
+              WhatsApp Offers
             </button>
           </div>
         </div>
@@ -586,6 +618,8 @@ export default function AdminDashboardPage() {
               products={products}
               onGoToProducts={() => setActiveTab('products')}
               onGoToCategories={() => setActiveTab('categories')}
+              onGoToCustomers={() => setActiveTab('customers')}
+              onGoToOffers={() => setActiveTab('offers')}
             />
           )}
           {activeTab === 'products' && (
@@ -602,6 +636,12 @@ export default function AdminDashboardPage() {
             <CategoriesManager
               onCategoriesChanged={loadData}
             />
+          )}
+          {activeTab === 'customers' && (
+            <CustomersVisitorsManager />
+          )}
+          {activeTab === 'offers' && (
+            <WhatsAppOffersManager />
           )}
           {activeTab === 'profile' && (
             <ProfileTab adminUser={adminUser} />

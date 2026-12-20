@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { STORE_INFO, CATEGORIES } from '../data/storeData';
+import { updateCustomerProfile } from '../api';
 
 export default function Header({
   cartCount = 0,
@@ -10,10 +11,35 @@ export default function Header({
   setLang = () => {},
   activeCategory = 'ALL',
   onSelectCategory = () => {},
+  customerUser = null,
+  onOpenAuth = () => {},
+  onLogout = () => {},
+  onProfileUpdated = () => {},
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [phoneInput, setPhoneInput] = useState(null);
+  const [savingPhone, setSavingPhone] = useState(false);
+  const [phoneSavedMsg, setPhoneSavedMsg] = useState('');
   const location = useLocation();
   const isAr = lang === 'ar';
+  const displayedPhone = phoneInput !== null ? phoneInput : (customerUser?.phone || '');
+
+  const handleSavePhone = async (e) => {
+    e.preventDefault();
+    setSavingPhone(true);
+    setPhoneSavedMsg('');
+    try {
+      const updated = await updateCustomerProfile({ phone: displayedPhone.trim() });
+      onProfileUpdated(updated);
+      setPhoneInput(null);
+      setPhoneSavedMsg(isAr ? 'تم حفظ الرقم بنجاح' : 'WhatsApp saved');
+    } catch {
+      setPhoneSavedMsg(isAr ? 'تعذر حفظ الرقم' : 'Could not save');
+    } finally {
+      setSavingPhone(false);
+    }
+  };
 
   return (
     <header className="ks-header" data-cnav-style="pills">
@@ -135,6 +161,180 @@ export default function Header({
             {isAr ? 'EN' : 'ع'}
           </button>
 
+          {/* Customer Account / Sign In */}
+          {customerUser ? (
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                onClick={() => setUserMenuOpen((v) => !v)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '5px 10px',
+                  borderRadius: '9999px',
+                  backgroundColor: 'rgba(200, 155, 92, 0.14)',
+                  border: '1px solid rgba(200, 155, 92, 0.4)',
+                  color: '#fff',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {customerUser.avatarUrl ? (
+                  <img
+                    src={customerUser.avatarUrl}
+                    alt={customerUser.fullName}
+                    referrerPolicy="no-referrer"
+                    style={{ width: '22px', height: '22px', borderRadius: '50%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <span
+                    style={{
+                      width: '22px',
+                      height: '22px',
+                      borderRadius: '50%',
+                      backgroundColor: 'var(--shop-primary)',
+                      color: 'var(--shop-bg)',
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {(customerUser.fullName || customerUser.email || 'U')[0].toUpperCase()}
+                  </span>
+                )}
+                <span className="desktop-only-nav" style={{ maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {(customerUser.fullName || customerUser.email || '').split(' ')[0]}
+                </span>
+              </button>
+
+              {userMenuOpen && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 8px)',
+                    right: isAr ? 'auto' : 0,
+                    left: isAr ? 0 : 'auto',
+                    minWidth: '220px',
+                    backgroundColor: 'var(--shop-card)',
+                    border: '1px solid var(--shop-border-strong)',
+                    borderRadius: '12px',
+                    padding: '12px',
+                    boxShadow: '0 16px 40px rgba(0,0,0,0.55)',
+                    zIndex: 70,
+                  }}
+                >
+                  <div style={{ paddingBottom: '10px', marginBottom: '10px', borderBottom: '1px solid var(--shop-border)' }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#fff' }}>
+                      {customerUser.fullName}
+                    </div>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--shop-text-muted)', wordBreak: 'break-all' }}>
+                      {customerUser.email}
+                    </div>
+                    {customerUser.authProvider === 'Google' && (
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          marginTop: '6px',
+                          padding: '2px 8px',
+                          borderRadius: '9999px',
+                          fontSize: '0.7rem',
+                          fontWeight: 600,
+                          backgroundColor: 'rgba(200, 155, 92, 0.16)',
+                          color: 'var(--shop-primary)',
+                        }}
+                      >
+                        Google Account
+                      </span>
+                    )}
+                  </div>
+                  <form onSubmit={handleSavePhone} style={{ marginBottom: '10px' }}>
+                    <label style={{ display: 'block', fontSize: '0.72rem', color: 'var(--shop-text-muted)', marginBottom: '4px' }}>
+                      {isAr ? 'رقم الواتساب للعروض والطلبات' : 'WhatsApp (for offers & orders)'}
+                    </label>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <input
+                        type="tel"
+                        value={displayedPhone}
+                        onChange={(e) => { setPhoneInput(e.target.value); setPhoneSavedMsg(''); }}
+                        placeholder="+971 50..."
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          padding: '6px 8px',
+                          borderRadius: '6px',
+                          border: '1px solid var(--shop-border-strong)',
+                          backgroundColor: 'rgba(255,255,255,0.06)',
+                          color: '#fff',
+                          fontSize: '0.78rem',
+                          outline: 'none',
+                        }}
+                      />
+                      <button
+                        type="submit"
+                        disabled={savingPhone}
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: '6px',
+                          backgroundColor: 'var(--shop-primary)',
+                          color: 'var(--shop-bg)',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {savingPhone ? '...' : (isAr ? 'حفظ' : 'Save')}
+                      </button>
+                    </div>
+                    {phoneSavedMsg && (
+                      <div style={{ fontSize: '0.72rem', color: '#6ee7b7', marginTop: '4px' }}>{phoneSavedMsg}</div>
+                    )}
+                  </form>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      onLogout();
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                      color: '#fca5a5',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      textAlign: isAr ? 'right' : 'left',
+                    }}
+                  >
+                    {isAr ? 'تسجيل الخروج' : 'Sign Out'}
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpenAuth('login')}
+              style={{
+                padding: '6px 13px',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                borderRadius: '9999px',
+                backgroundColor: 'rgba(200, 155, 92, 0.14)',
+                color: 'var(--shop-primary)',
+                border: '1px solid rgba(200, 155, 92, 0.4)',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {isAr ? 'دخول' : 'Sign In'}
+            </button>
+          )}
+
           {/* Cart Button */}
           <button
             type="button"
@@ -233,6 +433,65 @@ export default function Header({
           >
             {isAr ? 'تواصل معنا' : 'Contact Us'}
           </Link>
+
+          <div style={{ paddingTop: '10px', borderTop: '1px solid var(--shop-border)', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            {customerUser ? (
+              <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#fff' }}>{customerUser.fullName}</div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--shop-text-muted)' }}>{customerUser.email}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onLogout();
+                  }}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '8px',
+                    backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                    color: '#fca5a5',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  {isAr ? 'تسجيل الخروج' : 'Sign Out'}
+                </button>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenAuth('login');
+                  }}
+                  className="btn-primary"
+                  style={{ padding: '8px 16px', fontSize: '0.85rem' }}
+                >
+                  {isAr ? 'تسجيل الدخول' : 'Sign In'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenAuth('signup');
+                  }}
+                  style={{
+                    padding: '8px 16px',
+                    fontSize: '0.85rem',
+                    borderRadius: 'var(--shop-btn-radius)',
+                    border: '1px solid var(--shop-border-strong)',
+                    color: '#fff',
+                    fontWeight: 600,
+                  }}
+                >
+                  {isAr ? 'إنشاء حساب' : 'Create Account'}
+                </button>
+              </>
+            )}
+          </div>
 
           <div style={{ paddingTop: '10px', borderTop: '1px solid var(--shop-border)', fontSize: '0.85rem', color: 'var(--shop-text-muted)' }}>
             <div>{STORE_INFO.phone}</div>

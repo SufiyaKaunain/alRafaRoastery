@@ -26,6 +26,25 @@ public class SignupRequest
     [Required]
     [MinLength(6)]
     public string Password { get; set; } = string.Empty;
+
+    [MaxLength(50)]
+    public string? Phone { get; set; }
+}
+
+public class UpdateProfileRequest
+{
+    [MaxLength(100)]
+    public string? FullName { get; set; }
+
+    [MaxLength(50)]
+    public string? Phone { get; set; }
+}
+
+public class GoogleAuthRequest
+{
+    public string? IdToken { get; set; }
+    public string? Credential { get; set; }
+    public string? AccessToken { get; set; }
 }
 
 public class AuthResponse
@@ -33,4 +52,8 @@ public class AuthResponse
     public string Token { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
+    public string Role { get; set; } = "Customer";
+    public string AuthProvider { get; set; } = "Local";
+    public string? AvatarUrl { get; set; }
+    public string? Phone { get; set; }
 }

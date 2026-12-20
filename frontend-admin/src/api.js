@@ -504,3 +504,214 @@ export async function deleteCategory(id, deleteProducts = false, categoryName = 
     return true;
   }
 }
+
+// ─── Customers & Website Visitors API ─────────────────────────────────
+
+const CUSTOMERS_BASE = `${API_ROOT}/customers`;
+const VISITORS_BASE = `${API_ROOT}/visitors`;
+
+async function requestJson(url, options = {}, fallbackError = 'Request failed.') {
+  let res;
+  try {
+    res = await fetch(url, options);
+  } catch {
+    throw new Error(`Cannot reach backend API (${API_ROOT}). Please ensure the backend server is running.`);
+  }
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    let msg = res.statusText || `HTTP ${res.status}`;
+    if (errText) {
+      try {
+        const parsed = JSON.parse(errText);
+        if (parsed.message) {
+          msg = parsed.message;
+        } else if (parsed.errors && typeof parsed.errors === 'object') {
+          const details = Object.values(parsed.errors).flat().filter(Boolean).join(' ');
+          msg = details || parsed.title || errText;
+        } else {
+          msg = parsed.title || errText;
+        }
+      } catch {
+        msg = errText;
+      }
+    }
+    if (res.status === 404) {
+      msg = `${msg} (Endpoint ${url} not found — make sure the latest backend is running/deployed.)`;
+    }
+    throw new Error(msg || fallbackError);
+  }
+
+  if (res.status === 204) return true;
+  return await res.json();
+}
+
+export async function fetchCustomers(search = '', source = 'ALL') {
+  const params = new URLSearchParams();
+  if (search) params.set('search', search);
+  if (source && source !== 'ALL') params.set('source', source);
+  const qs = params.toString();
+  return await requestJson(
+    qs ? `${CUSTOMERS_BASE}?${qs}` : CUSTOMERS_BASE,
+    { headers: authHeaders() },
+    'Failed to load customers.'
+  );
+}
+
+export async function createCustomer(customerData) {
+  return await requestJson(
+    CUSTOMERS_BASE,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(customerData),
+    },
+    'Failed to create customer.'
+  );
+}
+
+export async function updateCustomer(id, customerData) {
+  return await requestJson(
+    `${CUSTOMERS_BASE}/${id}`,
+    {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify(customerData),
+    },
+    'Failed to update customer.'
+  );
+}
+
+export async function deleteCustomer(id) {
+  return await requestJson(
+    `${CUSTOMERS_BASE}/${id}`,
+    {
+      method: 'DELETE',
+      headers: authHeaders(),
+    },
+    'Failed to delete customer.'
+  );
+}
+
+export async function fetchVisitors({ search = '', eventType = 'ALL', deviceType = 'ALL', limit = 200 } = {}) {
+  const params = new URLSearchParams();
+  if (search) params.set('search', search);
+  if (eventType && eventType !== 'ALL') params.set('eventType', eventType);
+  if (deviceType && deviceType !== 'ALL') params.set('deviceType', deviceType);
+  params.set('limit', String(limit));
+  const res = await fetch(`${VISITORS_BASE}?${params.toString()}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    throw new Error('Failed to load website visitors.');
+  }
+  return await res.json();
+}
+
+export async function updateVisitorLog(id, visitorData) {
+  const res = await fetch(`${VISITORS_BASE}/${id}`, {
+    method: 'PUT',
+    headers: authHeaders(),
+    body: JSON.stringify(visitorData),
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    let msg = res.statusText;
+    try { msg = JSON.parse(errText).message || errText; } catch {}
+    throw new Error(msg);
+  }
+  return await res.json();
+}
+
+export async function updateVisitorSession(sessionId, visitorData) {
+  const res = await fetch(`${VISITORS_BASE}/session/${encodeURIComponent(sessionId)}`, {
+    method: 'PUT',
+    headers: authHeaders(),
+    body: JSON.stringify(visitorData),
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    let msg = res.statusText;
+    try { msg = JSON.parse(errText).message || errText; } catch {}
+    throw new Error(msg);
+  }
+  return await res.json();
+}
+
+export async function deleteVisitorLog(id) {
+  const res = await fetch(`${VISITORS_BASE}/${id}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    throw new Error('Failed to delete visitor log.');
+  }
+  return true;
+}
+
+export async function clearVisitorLogs() {
+  const res = await fetch(`${VISITORS_BASE}/clear`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    throw new Error('Failed to clear visitor logs.');
+  }
+  return await res.json();
+}
+
+// ─── WhatsApp Offers & Campaigns API ──────────────────────────────────
+
+const WHATSAPP_OFFERS_BASE = `${API_ROOT}/whatsapp-offers`;
+
+export async function fetchOfferAudience() {
+  return await requestJson(
+    `${WHATSAPP_OFFERS_BASE}/audience`,
+    { headers: authHeaders() },
+    'Failed to load customer & user audience.'
+  );
+}
+
+export async function updateOfferRecipientPhone({ customerId, userId, email, phone }) {
+  return await requestJson(
+    `${WHATSAPP_OFFERS_BASE}/recipient-phone`,
+    {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({ customerId, userId, email, phone }),
+    },
+    'Failed to update recipient phone number.'
+  );
+}
+
+export async function logManualWhatsAppOffer({ offerTitle, messageBody, recipient }) {
+  return await requestJson(
+    `${WHATSAPP_OFFERS_BASE}/log-manual`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ offerTitle, messageBody, recipient }),
+    },
+    'Failed to log WhatsApp offer send.'
+  );
+}
+
+export async function sendCloudWhatsAppOffers({ offerTitle, messageTemplate, recipients }) {
+  return await requestJson(
+    `${WHATSAPP_OFFERS_BASE}/send-cloud`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ offerTitle, messageTemplate, recipients }),
+    },
+    'Failed to send WhatsApp Cloud API broadcast.'
+  );
+}
+
+export async function fetchWhatsAppOfferHistory(limit = 100) {
+  return await requestJson(
+    `${WHATSAPP_OFFERS_BASE}/history?limit=${limit}`,
+    { headers: authHeaders() },
+    'Failed to load offer campaign history.'
+  );
+}

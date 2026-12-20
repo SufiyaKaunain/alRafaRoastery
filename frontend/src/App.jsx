@@ -5,11 +5,19 @@ import Footer from './components/Footer';
 import ProductModal from './components/ProductModal';
 import CartDrawer from './components/CartDrawer';
 import SearchModal from './components/SearchModal';
+import AuthModal from './components/AuthModal';
 import HomePage from './pages/HomePage';
 import ShopPage from './pages/ShopPage';
 import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
-import { fetchProducts } from './api';
+import AuthPage from './pages/AuthPage';
+import {
+  fetchProducts,
+  trackVisitorEvent,
+  getCustomerUser,
+  refreshCustomerProfile,
+  customerLogout,
+} from './api';
 import { FEATURED_FALLBACK_PRODUCTS, CATEGORIES } from './data/storeData';
 
 export default function App() {
@@ -18,6 +26,8 @@ export default function App() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState(null); // null | 'login' | 'signup'
+  const [customerUser, setCustomerUser] = useState(() => getCustomerUser());
   const [activeCategory, setActiveCategory] = useState('ALL');
 
   const [lang, setLang] = useState(() => {
@@ -73,8 +83,45 @@ export default function App() {
     return () => { isMounted = false; };
   }, []);
 
+  // Sync persisted customer session with PostgreSQL on mount
+  useEffect(() => {
+    let isMounted = true;
+    refreshCustomerProfile().then((user) => {
+      if (isMounted) setCustomerUser(user);
+    });
+    return () => { isMounted = false; };
+  }, []);
+
+  // Track page visits when route changes
+  useEffect(() => {
+    trackVisitorEvent({
+      pagePath: `${location.pathname}${location.search}`,
+      pageTitle: document.title,
+      language: lang,
+      eventType: 'PageView',
+      customerName: customerUser?.fullName || '',
+    });
+  }, [location.pathname, location.search, lang, customerUser?.fullName]);
+
+  const handleAuthSuccess = () => {
+    setCustomerUser(getCustomerUser());
+    setAuthModalMode(null);
+  };
+
+  const handleLogout = () => {
+    customerLogout();
+    setCustomerUser(null);
+  };
+
   // Cart handlers
   const handleAddToCart = (product, qty = 1) => {
+    trackVisitorEvent({
+      pagePath: `${location.pathname}${location.search}`,
+      language: lang,
+      eventType: 'AddToCart',
+      eventDetails: `${product.name}${product.selectedWeight ? ` (${product.selectedWeight})` : ''} × ${qty}`,
+    });
+
     setCartItems((prev) => {
       const key = `${product.id}-${product.selectedWeight || 'default'}`;
       const existing = prev.find((i) => `${i.id}-${i.selectedWeight || 'default'}` === key);
@@ -115,6 +162,18 @@ export default function App() {
     }
   };
 
+  const handleOpenProduct = (p) => {
+    setSelectedProduct(p);
+    if (p?.name) {
+      trackVisitorEvent({
+        pagePath: `${location.pathname}${location.search}`,
+        language: lang,
+        eventType: 'ProductView',
+        eventDetails: `${p.name}${p.category ? ` — ${p.category}` : ''}`,
+      });
+    }
+  };
+
   const cartTotalCount = cartItems.reduce((acc, i) => acc + i.quantity, 0);
 
   return (
@@ -128,6 +187,10 @@ export default function App() {
         setLang={setLang}
         activeCategory={activeCategory}
         onSelectCategory={handleSelectCategory}
+        customerUser={customerUser}
+        onOpenAuth={(mode = 'login') => setAuthModalMode(mode)}
+        onLogout={handleLogout}
+        onProfileUpdated={(updated) => setCustomerUser(updated)}
       />
 
       {/* Main Content View */}
@@ -138,7 +201,7 @@ export default function App() {
             element={
               <HomePage
                 products={products}
-                onProductClick={(p) => setSelectedProduct(p)}
+                onProductClick={handleOpenProduct}
                 onSelectCategory={handleSelectCategory}
                 lang={lang}
               />
@@ -149,7 +212,7 @@ export default function App() {
             element={
               <ShopPage
                 products={products}
-                onProductClick={(p) => setSelectedProduct(p)}
+                onProductClick={handleOpenProduct}
                 activeCategory={activeCategory}
                 onSelectCategory={setActiveCategory}
                 lang={lang}
@@ -159,11 +222,19 @@ export default function App() {
           <Route path="/pages/about" element={<AboutPage lang={lang} />} />
           <Route path="/pages/contact" element={<ContactPage lang={lang} />} />
           <Route
+            path="/login"
+            element={<AuthPage initialMode="login" lang={lang} onAuthSuccess={handleAuthSuccess} />}
+          />
+          <Route
+            path="/signup"
+            element={<AuthPage initialMode="signup" lang={lang} onAuthSuccess={handleAuthSuccess} />}
+          />
+          <Route
             path="*"
             element={
               <HomePage
                 products={products}
-                onProductClick={(p) => setSelectedProduct(p)}
+                onProductClick={handleOpenProduct}
                 onSelectCategory={handleSelectCategory}
                 lang={lang}
               />
@@ -191,14 +262,24 @@ export default function App() {
         onRemoveItem={handleRemoveItem}
         onClearCart={handleClearCart}
         lang={lang}
+        customerUser={customerUser}
+        onOpenAuth={(mode = 'login') => setAuthModalMode(mode)}
       />
 
       <SearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
         products={products}
-        onSelectProduct={(p) => setSelectedProduct(p)}
+        onSelectProduct={handleOpenProduct}
         lang={lang}
+      />
+
+      <AuthModal
+        isOpen={!!authModalMode}
+        initialMode={authModalMode || 'login'}
+        lang={lang}
+        onClose={() => setAuthModalMode(null)}
+        onSuccess={handleAuthSuccess}
       />
     </div>
   );

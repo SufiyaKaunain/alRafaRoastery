@@ -10,10 +10,34 @@ public class AppDbContext : DbContext
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<WebsiteVisitor> WebsiteVisitors => Set<WebsiteVisitor>();
+    public DbSet<WhatsAppOfferLog> WhatsAppOfferLogs => Set<WhatsAppOfferLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Customer>(entity =>
+        {
+            entity.ToTable("Customers");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.TotalSpent).HasColumnType("decimal(18,2)");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("NOW()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("NOW()");
+            entity.HasIndex(e => e.Phone);
+            entity.HasIndex(e => e.Email);
+        });
+
+        modelBuilder.Entity<WebsiteVisitor>(entity =>
+        {
+            entity.ToTable("WebsiteVisitors");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.VisitedAt).HasDefaultValueSql("NOW()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("NOW()");
+            entity.HasIndex(e => e.SessionId);
+            entity.HasIndex(e => e.VisitedAt);
+        });
 
         modelBuilder.Entity<Category>(entity =>
         {
@@ -38,7 +62,23 @@ public class AppDbContext : DbContext
         {
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.Email).IsUnique();
+            entity.HasIndex(e => e.GoogleSubjectId);
+            entity.Property(e => e.Role).HasDefaultValue("Admin");
+            entity.Property(e => e.AuthProvider).HasDefaultValue("Local");
+            entity.Property(e => e.LastSeenAt).HasColumnName("last_seen_at");
+            entity.Property(e => e.LastActiveAt).HasColumnName("last_active_at");
+            entity.Property(e => e.LastBrowser).HasColumnName("last_browser");
+            entity.Property(e => e.LastSessionId).HasColumnName("last_session_id");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("NOW()");
+        });
+
+        modelBuilder.Entity<WhatsAppOfferLog>(entity =>
+        {
+            entity.ToTable("WhatsAppOfferLogs");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.SentAt).HasDefaultValueSql("NOW()");
+            entity.HasIndex(e => e.SentAt);
+            entity.HasIndex(e => e.RecipientPhone);
         });
 
         // Seed data with authentic Al Rafa Roastery items
