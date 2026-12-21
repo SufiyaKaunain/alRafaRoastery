@@ -62,17 +62,20 @@ public class CustomersController : ControllerBase
             .ThenByDescending(c => c.Id)
             .ToListAsync();
 
-        var allCustomers = await _context.Customers.ToListAsync();
+        var totalCustomers = await _context.Customers.CountAsync();
+        var totalOrders = await _context.Customers.SumAsync(c => (int?)c.TotalOrders) ?? 0;
+        var totalRevenue = await _context.Customers.SumAsync(c => (decimal?)c.TotalSpent) ?? 0m;
+        var repeatCustomers = await _context.Customers.CountAsync(c => c.TotalOrders > 1);
 
         return Ok(new
         {
             customers = items,
             summary = new
             {
-                totalCustomers = allCustomers.Count,
-                totalOrders = allCustomers.Sum(c => c.TotalOrders),
-                totalRevenue = allCustomers.Sum(c => c.TotalSpent),
-                repeatCustomers = allCustomers.Count(c => c.TotalOrders > 1)
+                totalCustomers,
+                totalOrders,
+                totalRevenue,
+                repeatCustomers
             }
         });
     }

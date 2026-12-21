@@ -253,32 +253,41 @@ public class VisitorsController : ControllerBase
             .Take(clampedLimit)
             .ToListAsync();
 
-        var allLogs = await _context.WebsiteVisitors.ToListAsync();
         var todayUtc = DateTime.UtcNow.Date;
         var retentionDays = LogRetentionCleanupService.GetRetentionDays(_configuration);
 
-        var topPages = allLogs
+        var totalVisits = await _context.WebsiteVisitors.CountAsync();
+        var uniqueVisitors = await _context.WebsiteVisitors.Select(v => v.SessionId).Distinct().CountAsync();
+        var todayVisits = await _context.WebsiteVisitors.CountAsync(v => v.UpdatedAt >= todayUtc);
+        var pageViews = await _context.WebsiteVisitors.CountAsync(v => v.EventType == "PageView");
+        var productViews = await _context.WebsiteVisitors.CountAsync(v => v.EventType == "ProductView");
+        var whatsappOrders = await _context.WebsiteVisitors.CountAsync(v => v.EventType == "WhatsAppOrder");
+        var mobileCount = await _context.WebsiteVisitors.CountAsync(v => v.DeviceType == "Mobile");
+        var desktopCount = await _context.WebsiteVisitors.CountAsync(v => v.DeviceType == "Desktop");
+        var tabletCount = await _context.WebsiteVisitors.CountAsync(v => v.DeviceType == "Tablet");
+
+        var topPages = await _context.WebsiteVisitors
             .Where(v => v.EventType == "PageView")
             .GroupBy(v => v.PagePath)
             .Select(g => new { pagePath = g.Key, views = g.Count() })
             .OrderByDescending(x => x.views)
             .Take(6)
-            .ToList();
+            .ToListAsync();
 
         return Ok(new
         {
             visitors,
             summary = new
             {
-                totalVisits = allLogs.Count,
-                uniqueVisitors = allLogs.Select(v => v.SessionId).Distinct().Count(),
-                todayVisits = allLogs.Count(v => v.UpdatedAt >= todayUtc),
-                pageViews = allLogs.Count(v => v.EventType == "PageView"),
-                productViews = allLogs.Count(v => v.EventType == "ProductView"),
-                whatsappOrders = allLogs.Count(v => v.EventType == "WhatsAppOrder"),
-                mobileCount = allLogs.Count(v => v.DeviceType == "Mobile"),
-                desktopCount = allLogs.Count(v => v.DeviceType == "Desktop"),
-                tabletCount = allLogs.Count(v => v.DeviceType == "Tablet"),
+                totalVisits,
+                uniqueVisitors,
+                todayVisits,
+                pageViews,
+                productViews,
+                whatsappOrders,
+                mobileCount,
+                desktopCount,
+                tabletCount,
                 retentionDays,
                 topPages
             }
