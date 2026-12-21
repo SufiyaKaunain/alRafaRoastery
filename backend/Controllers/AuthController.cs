@@ -6,6 +6,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using AlRafaApi.Config;
 using AlRafaApi.Data;
 using AlRafaApi.Models;
 using AlRafaApi.Services;
@@ -19,15 +20,18 @@ public class AuthController : ControllerBase
     private readonly AppDbContext _context;
     private readonly IConfiguration _configuration;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly JwtSettings _jwtSettings;
 
     public AuthController(
         AppDbContext context,
         IConfiguration configuration,
-        IHttpClientFactory httpClientFactory)
+        IHttpClientFactory httpClientFactory,
+        JwtSettings jwtSettings)
     {
         _context = context;
         _configuration = configuration;
         _httpClientFactory = httpClientFactory;
+        _jwtSettings = jwtSettings;
     }
 
     // POST: api/auth/signup (Admin portal signup)
@@ -621,8 +625,7 @@ public class AuthController : ControllerBase
 
     private string GenerateJwtToken(User user)
     {
-        var jwtSettings = _configuration.GetSection("Jwt");
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings["Key"]!));
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Key));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var claims = new[]
@@ -633,13 +636,11 @@ public class AuthController : ControllerBase
             new Claim(ClaimTypes.Role, user.Role)
         };
 
-        var expireHours = double.TryParse(jwtSettings["ExpireHours"], out var hrs) && hrs > 0 ? hrs : 24;
-
         var token = new JwtSecurityToken(
-            issuer: jwtSettings["Issuer"],
-            audience: jwtSettings["Audience"],
+            issuer: _jwtSettings.Issuer,
+            audience: _jwtSettings.Audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(expireHours),
+            expires: DateTime.UtcNow.AddHours(_jwtSettings.ExpireHours),
             signingCredentials: creds
         );
 

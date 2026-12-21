@@ -27,37 +27,29 @@ builder.Services.AddHostedService<LogRetentionCleanupService>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Configure PostgreSQL
-var connectionString = builder.Configuration
-    .GetConnectionString("DefaultConnection");
+// Configure PostgreSQL (supports ConnectionStrings__DefaultConnection or Render DATABASE_URL)
+var connectionString = JwtSettings.ResolveConnectionString(builder.Configuration);
 
 if (string.IsNullOrWhiteSpace(connectionString))
 {
     throw new InvalidOperationException(
         "Connection string 'DefaultConnection' is missing. " +
-        "Set ConnectionStrings__DefaultConnection in .env or environment variables.");
+        "Set ConnectionStrings__DefaultConnection or DATABASE_URL in .env or environment variables.");
 }
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 
-// Configure JWT Authentication
-var jwtSettings = builder.Configuration.GetSection("Jwt");
+// Configure JWT Authentication (supports Jwt__Key / JWT_KEY / JWT_SECRET + safe Render fallback)
+var jwtSettings = JwtSettings.Resolve(builder.Configuration);
+builder.Services.AddSingleton(jwtSettings);
 
-var jwtKey = jwtSettings["Key"];
-var jwtIssuer = jwtSettings["Issuer"];
-var jwtAudience = jwtSettings["Audience"];
-
-if (string.IsNullOrWhiteSpace(jwtKey) ||
-    string.IsNullOrWhiteSpace(jwtIssuer) ||
-    string.IsNullOrWhiteSpace(jwtAudience))
+if (jwtSettings.IsEphemeralKey)
 {
-    throw new InvalidOperationException(
-        "JWT configuration is missing. Set Jwt__Key, " +
-        "Jwt__Issuer, and Jwt__Audience in .env or environment variables.");
+    Console.WriteLine("[Startup Warning] Jwt__Key was not set in environment variables. Using an ephemeral runtime signing key — set Jwt__Key (32+ chars) in Render Environment Variables so login tokens stay valid across restarts.");
 }
 
-var key = Encoding.UTF8.GetBytes(jwtKey);
+var key = Encoding.UTF8.GetBytes(jwtSettings.Key);
 
 builder.Services.AddAuthentication(options =>
 {
@@ -74,8 +66,8 @@ builder.Services.AddAuthentication(options =>
         ValidateAudience = true,
         ValidateLifetime = true,
         ValidateIssuerSigningKey = true,
-        ValidIssuer = jwtIssuer,
-        ValidAudience = jwtAudience,
+        ValidIssuer = jwtSettings.Issuer,
+        ValidAudience = jwtSettings.Audience,
         IssuerSigningKey = new SymmetricSecurityKey(key)
     };
 });
